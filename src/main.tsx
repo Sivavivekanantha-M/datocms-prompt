@@ -26,30 +26,34 @@ connect({
   renderItemFormOutlet(_id, ctx) {
     render(<LocaleDetector ctx={ctx} />);
   },
-
   // Intercept record save: https://www.datocms.com/docs/plugin-sdk/event-hooks#onBeforeItemUpsert
-  async onBeforeItemUpsert(_item, ctx) {
+  async onBeforeItemUpsert(record, ctx) {
+    const itemId = record?.data?.id;
 
-    // Access the current locale saved from our plugin params, made available through the form outlet
     const {currentLocale} = ctx.plugin.attributes.parameters as PluginParameters; // We have to tell TypeScript what the parmas are
+    console.log("Full record object:", record);
+    const localizedStatuses = record?.data?.attributes?.environment_publish_status || record?.attributes?.environment_publish_status ||  {};
 
-    // Open a confirmation prompt. See example at https://www.datocms.com/docs/plugin-sdk/event-hooks#intercept-actions-on-records
-    const recordSaveConfirmation = await ctx.openConfirm({
-      title: `Save record?`,
-      content: `The last edited locale is ${currentLocale ?? 'unknown'}`, // Or do whatever you want with it
-      cancel: { label: "Cancel", value: false },
-      choices: [{ label: "Save", value: true, intent: "positive" }],
-    });
+     console.log('localize:',localizedStatuses);
+     const currentValue = localizedStatuses[currentLocale]?.toLowerCase() || "";
+     console.log('currvalue:',currentValue);
 
-    // If canceled, block the save
-    if (!recordSaveConfirmation) {
-      ctx
-        .alert("Record save canceled.") // Let the user know why the save didn't occur
-        .then(); // Bypass async/await so we don't block the main thread
-      return false;
+     if (currentValue === "production") {
+        const recordSaveConfirmation = await ctx.openConfirm({
+        title: `Save record?`,
+        content: `You are editing locale "${currentLocale}" and its environment_publish_status = PRODUCTION. Are you sure you want to continue?`,        cancel: { label: "Cancel", value: false },
+        choices: [{ label: "Save", value: true, intent: "positive" }],
+        });
+
+        // If canceled, block the save
+        if (!recordSaveConfirmation) {
+          ctx
+            .alert("Record save canceled.") // Let the user know why the save didn't occur
+            .then(); // Bypass async/await so we don't block the main thread
+          return false;
+        }
     }
-
-    // Otherwise allow save
     return true;
-  },
-});
+  }
+  });
+
